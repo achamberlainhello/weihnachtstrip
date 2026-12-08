@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Weihnachtstrip 2026</title>
+  <meta name="description" content="Our family Christmas-market trip, December 2026.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0d1828">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..600&family=Nunito:wght@400;600;700;800&family=UnifrakturMaguntia&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+  <script>try{if(localStorage.getItem("wt.key.v1")||sessionStorage.getItem("wt.key.v1"))document.documentElement.classList.add("has-key")}catch(e){}</script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body class="is-locked">
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <!-- ─────────────── Password gate ─────────────── -->
+  <section id="gate" class="gate" aria-labelledby="gate-title">
+    <svg class="lights" data-lights aria-hidden="true"></svg>
+    <svg class="stars" data-stars aria-hidden="true"></svg>
+    <div class="gate-stall">
+      <div class="awning-wrap" aria-hidden="true"><div class="awning"></div></div>
+      <div class="gate-board">
+        <p class="kicker">Nur für die Familie</p>
+        <h1 id="gate-title" class="blackletter gate-title">Weihnachtstrip</h1>
+        <p class="gate-year">· 2026 ·</p>
+        <form id="gate-form" class="gate-form" autocomplete="on">
+          <input type="text" name="username" value="family" autocomplete="username" hidden>
+          <label for="gate-pw">Family password</label>
+          <div class="gate-row">
+            <input id="gate-pw" name="password" type="password" autocomplete="current-password"
+                   required spellcheck="false" autocapitalize="none" autocorrect="off">
+            <button type="submit" class="btn btn-gold" id="gate-btn">Open the door</button>
+          </div>
+          <label class="check"><input type="checkbox" id="gate-remember" checked> Remember me on this device</label>
+          <p id="gate-msg" class="gate-msg" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+      <div class="gate-doors" aria-hidden="true"><span></span><span></span></div>
+    </div>
+    <svg class="skyline" data-skyline aria-hidden="true"></svg>
+  </section>
+
+  <!-- ─────────────── The site ─────────────── -->
+  <div id="app" hidden>
+    <header class="hero" id="top">
+      <svg class="stars" data-stars aria-hidden="true"></svg>
+      <svg class="lights" data-lights aria-hidden="true"></svg>
+      <div class="hero-inner wrap">
+        <p class="kicker" id="hero-kicker">Dezember 2026</p>
+        <h1 class="blackletter hero-title" id="hero-title">Weihnachtstrip</h1>
+        <p class="hero-sub" id="hero-sub"></p>
+        <div class="hero-status" id="hero-status" aria-live="polite"></div>
+        <div class="hero-cta">
+          <a class="btn btn-gold" href="#plan">See the day plans</a>
+          <a class="btn btn-ghost" href="#advent">Open a door</a>
+        </div>
+      </div>
+      <svg class="skyline" data-skyline aria-hidden="true"></svg>
+    </header>
+
+    <nav class="topnav" aria-label="Sections">
+      <div class="wrap topnav-inner">
+        <a class="brand blackletter" href="#top" aria-label="Back to top">W</a>
+        <div class="navlinks">
+          <a href="#route">Route</a>
+          <a href="#advent">Calendar</a>
+          <a href="#plan">Day plans</a>
+          <a href="#book">Book ahead</a>
+          <a href="#pass">Food pass</a>
+          <a href="#tips">Tips</a>
+        </div>
+        <div class="navtools">
+          <button class="iconbtn" id="unit-toggle" type="button" title="Switch °F / °C">°F</button>
+          <button class="iconbtn" id="snow-toggle" type="button" aria-pressed="true" title="Snow on / off">❄</button>
+        </div>
+      </div>
+    </nav>
+
+    <main>
+      <section id="route" class="section">
+        <div class="wrap">
+          <header class="sec-head">
+            <p class="sec-kicker blackletter">Die Route</p>
+            <h2>Where we’ll be</h2>
+            <p class="sec-lede">Tap a city to see who’s there and what’s planned. Nürnberg is the week the whole family is together.</p>
+          </header>
+          <div id="route-map"></div>
+          <div id="route-legs" class="legs"></div>
+        </div>
+      </section>
+
+      <section id="advent" class="section section--pine">
+        <div class="wrap">
+          <header class="sec-head">
+            <p class="sec-kicker blackletter">Adventskalender</p>
+            <h2>One door for every day</h2>
+            <p class="sec-lede">Open a door to peek at the day, then tap it again to see the full plan. New doors appear as the rest of the trip is planned.</p>
+          </header>
+          <div id="doors" class="doors"></div>
+          <p class="doors-reset"><button type="button" class="linkbtn" id="doors-reset">Close all the doors again</button></p>
+        </div>
+      </section>
+
+      <section id="plan" class="section">
+        <div class="wrap">
+          <header class="sec-head">
+            <p class="sec-kicker blackletter">Der Tagesplan</p>
+            <h2>Day by day</h2>
+            <p class="sec-lede" id="plan-lede"></p>
+          </header>
+          <div id="planner"></div>
+        </div>
+      </section>
+
+      <section id="book" class="section section--wood">
+        <div class="wrap">
+          <header class="sec-head">
+            <p class="sec-kicker blackletter">Zu buchen</p>
+            <h2>Book ahead</h2>
+            <p class="sec-lede">Only a few things need a reservation. Everything else on the plan is walk-up.</p>
+          </header>
+          <div id="bookings"></div>
+        </div>
+      </section>
+
+      <section id="pass" class="section">
+        <div class="wrap">
+          <header class="sec-head">
+            <p class="sec-kicker blackletter">Markt-Pass</p>
+            <h2>The food passport</h2>
+            <p class="sec-lede" id="pass-lede"></p>
+          </header>
+          <div id="passport"></div>
+        </div>
+      </section>
+
+      <section id="tips" class="section section--pine">
+        <div class="wrap">
+          <header class="sec-head">
+            <p class="sec-kicker blackletter">Gut zu wissen</p>
+            <h2>Good to know</h2>
+          </header>
+          <div id="tips-body"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <p class="blackletter footer-title">Frohe Weihnachten</p>
+        <p id="footer-updated" class="muted"></p>
+        <p><button type="button" class="linkbtn" id="lock-btn">🔒 Lock this device</button></p>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

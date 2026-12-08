@@ -1,0 +1,11 @@
+# Never commit the readable itinerary or the password
+trip.json
+family-password.txt
+private/
+*.local.*
+
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.claude/
