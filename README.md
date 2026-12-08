@@ -33,6 +33,15 @@ Changing the password makes everyone type the new one once.
 - `days`: one entry per planned date, with either `items` or `versions` (each with its own `items`).
   An item has `time`, `kind`, `title`, `text`, `ticket {label, level}`, `maps [{label, q}]` and `links [{label, url}]`.
   `opt: true` makes it an add-on to the stop before it. Dates without an entry show up as “coming soon”.
+- A `maps` entry opens Google Maps with directions to `q`; add `search: true` for a search instead (e.g. restaurants nearby).
+  The build lists any stop without one.
+- Times are local to the day’s city. A day or a single stop can set its own `tz` (e.g. `America/Boise` for a landing).
+
+## During the trip
+
+Today’s plan opens by itself, a “you are here” marker moves through the timeline, and a 📍 button jumps to it.
+To see that ahead of time, use the footer’s “Preview the trip on a given day”, or a link like
+`?time=2026-12-16T14:20` (Europe time).
 
 ## Site structure
 

@@ -952,14 +952,24 @@ main { position: relative; z-index: 1; }
   content: "";
   position: absolute;
   top: 6px; bottom: 6px;
-  left: calc(var(--tcol) + 11px);
+  left: calc(var(--tcol) + 21px);
   width: 2px;
   background: #3a2a1d;
   border-radius: 2px;
 }
 .timeline { --tcol: 92px; }
 @media (max-width: 560px) { .timeline { --tcol: 0px; } }
-.stop { position: relative; display: grid; grid-template-columns: var(--tcol) 24px 1fr; gap: 0 10px; padding: 8px 0; }
+.stop { position: relative; display: grid; grid-template-columns: var(--tcol) 24px minmax(0, 1fr); gap: 0 10px; padding: 8px 0; }
+.stop-time { grid-column: 1; grid-row: 1; }
+.stop-bulb { grid-column: 2; grid-row: 1; }
+.stop-card { grid-column: 3; grid-row: 1; min-width: 0; }
+@media (max-width: 560px) {
+  /* No time column on phones (the time sits inside the card), so the string of lights hugs the left edge. */
+  .timeline::before { left: 11px; }
+  .stop { grid-template-columns: 24px minmax(0, 1fr); }
+  .stop-bulb { grid-column: 1; }
+  .stop-card { grid-column: 2; }
+}
 .stop-time { text-align: right; padding-top: 14px; font-variant-numeric: tabular-nums; }
 .stop-time b { display: block; font: 800 17px/1.1 var(--f-head); color: var(--ink); }
 .stop-time small { display: block; font-size: 13px; font-weight: 700; color: var(--ink-3); }
@@ -1323,9 +1333,119 @@ main { position: relative; z-index: 1; }
 }
 
 /* ---------- Print: just the day plan ---------- */
+/* ==========================================================================
+   During the trip: you-are-here line, jump button, preview banner
+   ========================================================================== */
+.now-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tcol) 24px minmax(0, 1fr);
+  gap: 0 10px;
+  align-items: center;
+  padding: 6px 0;
+  scroll-margin: 120px;
+}
+.now-line .stop-time { padding-top: 0; }
+.now-line .stop-time b { color: var(--red); }
+.now-dot {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  position: relative;
+  z-index: 1;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 0 4px rgba(180, 39, 31, .22);
+  animation: herepulse 1.6s ease-in-out infinite;
+}
+@keyframes herepulse { 50% { box-shadow: 0 0 0 9px rgba(180, 39, 31, .12); } }
+.now-text {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--red);
+  color: #fff;
+  font-size: 15px;
+  box-shadow: 0 10px 20px -14px rgba(0, 0, 0, .7);
+}
+.now-text b { font-weight: 800; }
+@media (max-width: 560px) {
+  .now-line { grid-template-columns: 24px minmax(0, 1fr); }
+  .now-dot { grid-column: 1; }
+  .now-text { grid-column: 2; }
+}
+.stop { scroll-margin: 120px; }
+.flash .stop-card, .flash .now-text { animation: flash 1.2s ease 2; }
+@keyframes flash { 50% { box-shadow: 0 0 0 5px var(--gold), 0 0 26px rgba(243, 185, 77, .8); } }
+
+.now-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font: 800 15px var(--f-body);
+  box-shadow: 0 0 0 2px var(--gold), 0 12px 26px -10px rgba(0, 0, 0, .7);
+  cursor: pointer;
+}
+.now-fab:hover { filter: brightness(1.08); }
+.now-fab[hidden], body.is-locked .now-fab { display: none; }
+
+.here-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font: 800 11px var(--f-body);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.here-badge[hidden] { display: none; }
+.leg.is-here .stall { box-shadow: 0 0 0 3px var(--gold), var(--shadow); }
+
+.time-banner {
+  position: relative;
+  z-index: 3;
+  padding: 10px var(--gutter);
+  text-align: center;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.time-banner[hidden] { display: none; }
+.time-banner a { color: var(--red-2); font-weight: 800; margin-left: 6px; }
+
+.timetravel { max-width: 520px; margin: 18px auto 0; font-size: 14px; color: var(--muted); }
+.timetravel summary { cursor: pointer; font-weight: 700; color: var(--frost); }
+.timetravel form { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: end; margin-top: 12px; }
+.timetravel label { display: grid; gap: 4px; text-align: left; font-weight: 700; font-size: 12px; letter-spacing: .04em; }
+.timetravel select, .timetravel input {
+  font: 600 15px var(--f-body);
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(223, 232, 243, .2);
+  background: rgba(255, 255, 255, .06);
+  color: var(--snow);
+  color-scheme: dark;
+}
+.timetravel p { margin: 10px 0 0; font-size: 13px; }
+
 @media print {
   body { background: #fff; color: #000; }
-  #snow, .gate, .hero, .topnav, .footer, .toast, #route, #advent, #pass, #tips, .daytabs, .plan-toolbar .btn, .day-nav, .awning-wrap { display: none !important; }
+  #snow, .gate, .hero, .topnav, .footer, .toast, .now-fab, .time-banner, #route, #advent, #pass, #tips, .daytabs, .plan-toolbar .btn, .day-nav, .awning-wrap { display: none !important; }
   .section { padding: 0; }
   .sec-head { display: none; }
   .stall, .booking { box-shadow: none; }

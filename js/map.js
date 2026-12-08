@@ -234,7 +234,7 @@ function townList(trip, leg) {
 }
 
 /* ---------------- Mount ---------------- */
-export function mountMap(root, trip, { onLeg, onDay }) {
+export function mountMap(root, trip, { onLeg, onDay, start }) {
   const fLeg = trip.legs.find((l) => l.zoomMap && l.daytrips?.length);
   root.innerHTML = `
     <div class="mapcard">
@@ -331,7 +331,8 @@ export function mountMap(root, trip, { onLeg, onDay }) {
   });
 
   // The train chugs to its starting city when the map first scrolls into view.
-  const startLeg = () => stayLegs(trip).find((l) => l.family) || stayLegs(trip)[0];
+  // During the trip the train waits wherever we are today; before it, at the family week.
+  const startLeg = () => stayLegs(trip).find((l) => l.id === start) || stayLegs(trip).find((l) => l.family) || stayLegs(trip)[0];
   requestAnimationFrame(() => centerOn(startLeg().id, false));
   if ("IntersectionObserver" in window) {
     const io = new IntersectionObserver((entries) => {

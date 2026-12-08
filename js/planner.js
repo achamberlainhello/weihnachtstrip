@@ -1,5 +1,5 @@
 // Der Tagesplan: day tabs, version picker, timeline with add-ons, "now" marker, calendar export.
-import { esc, icon, store, fmt, monthDE, parseTime, toMin, mapsUrl, zonedParts, zonedToUtc, toast } from "./util.js";
+import { esc, icon, now, prefersReducedMotion, store, fmt, monthDE, parseTime, toMin, mapsUrl, zonedParts, zonedToUtc, toast } from "./util.js";
 import { wxIcon, wxWords, temp } from "./weather.js";
 import { downloadICS } from "./ics.js";
 import { allDays, legById as findLeg, placeKeyOf, tzOf, tonight } from "./model.js";
@@ -12,6 +12,14 @@ const KIND_ICON = {
 const TICKET_ICON = { free: "✓", walkup: "🎟️", book: "📌", fee: "🅿️" };
 export const kindIcon = (k) => KIND_ICON[k] || "•";
 
+const hhmm = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+const until = (mins) => (mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ""}`);
+/** Words on the "you are here" line between stops. */
+const hh2 = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const nowLineText = (next) => next
+  ? `<b>📍 You are here</b><span>Next: ${esc(next.title)} in ${until(Math.max(1, Math.round((next.at - now()) / 60000)))}</span>`
+  : `<b>📍 You are here</b><span>That’s everything planned for today. Gute Nacht!</span>`;
+
 export function createPlanner(root, ctx) {
   const { trip } = ctx;
   const days = allDays(trip);
@@ -21,6 +29,7 @@ export function createPlanner(root, ctx) {
   const expanded = new Set();
   let current = null;
   let nowSig = "";
+  let renderedOn = "";
 
   const placeName = (day) => trip.places[placeKeyOf(trip, day)]?.name || legOf(day)?.name || "";
   const versionOf = (day) => {
@@ -61,8 +70,23 @@ export function createPlanner(root, ctx) {
     });
   }
 
+  /* Real moments for each stop. A stop can name its own zone (say, a flight landing in Idaho), so
+     "now" is compared as an instant, the same wherever the phone happens to be. */
+  function moments(day, gs, sched) {
+    const dayTz = tzOf(trip, day);
+    return gs.map((g, i) => {
+      const t = sched[i];
+      if (!g.core || !t) return null;
+      const tz = g.core.tz || dayTz;
+      const s = zonedToUtc(day.date, hh2(t.s), tz);
+      let e = zonedToUtc(day.date, hh2(Math.min(t.e, 24 * 60 - 1)), tz);
+      if (e <= s) e = s + 60 * 60 * 1000;
+      return { s, e };
+    });
+  }
+
   function clock(day) {
-    const p = zonedParts(Date.now(), tzOf(trip, day));
+    const p = zonedParts(now(), tzOf(trip, day));
     return { isToday: p.date === day.date, today: p.date, min: p.min };
   }
 
@@ -97,10 +121,33 @@ export function createPlanner(root, ctx) {
     const gs = groups(itemsOf(day));
     const sched = schedule(gs);
     const c = clock(day);
-    let sig = "";
+    const dayTz = tzOf(trip, day);
+    const at = moments(day, gs, sched);
+    const t0 = now();
+    const states = gs.map((g, i) => {
+      if (!c.isToday || !at[i]) return "";
+      return t0 >= at[i].e ? "is-past" : t0 >= at[i].s ? "is-now" : "";
+    });
+    // Between stops, a "you are here" line sits before the next stop still to come (or after the last).
+    let lineAt = -1;
+    if (c.isToday && !states.includes("is-now") && at.some(Boolean)) {
+      lineAt = at.findIndex((x) => x && t0 < x.s);
+      if (lineAt < 0) lineAt = gs.length;
+    }
+    const nowLine = (i) => {
+      const next = i < gs.length ? { title: gs[i].core.title, at: at[i].s } : null;
+      return `
+        <li class="now-line" id="now-marker" data-next-title="${esc(next?.title || "")}" data-next-at="${next ? next.at : ""}" data-tz="${esc(dayTz)}">
+          <div class="stop-time"><b data-now-clock>${hhmm(c.min)}</b><small>now</small></div>
+          <div class="now-dot" aria-hidden="true"></div>
+          <div class="now-text" data-now-text>${nowLineText(next)}</div>
+        </li>`;
+    };
+    let sig = lineAt >= 0 ? `L${lineAt}` : "";
     const html = gs.map((g, i) => {
+      const before = i === lineAt ? nowLine(i) : "";
       if (!g.core) {
-        return g.opts.map((o) => `
+        return before + g.opts.map((o) => `
           <li class="stop stop--solo">
             ${timeCol(o.time)}
             <div class="stop-bulb" aria-hidden="true"></div>
@@ -108,17 +155,13 @@ export function createPlanner(root, ctx) {
           </li>`).join("");
       }
       const t = sched[i];
-      let state = "";
-      if (c.isToday && t) {
-        if (c.min >= t.e) state = "is-past";
-        else if (c.min >= t.s) state = "is-now";
-      }
+      const state = states[i];
       sig += state[3] || "-";
       const key = `${day.date}:${v?.id || ""}:${i}`;
       const open = showAll || expanded.has(key);
       const n = g.opts.length;
-      return `
-        <li class="stop ${state}">
+      return `${before}
+        <li class="stop ${state}"${state === "is-now" ? ' id="now-marker"' : ""}>
           ${timeCol(g.core.time)}
           <div class="stop-bulb" aria-hidden="true"></div>
           <div class="stop-card">
@@ -126,7 +169,7 @@ export function createPlanner(root, ctx) {
             <div class="stop-top">
               <span class="stop-icon" aria-hidden="true">${kindIcon(g.core.kind)}</span>
               <div>
-                <h4>${esc(g.core.title)}${state === "is-now" ? '<span class="now-flag">Now</span>' : ""}</h4>
+                <h4>${esc(g.core.title)}${state === "is-now" ? `<span class="now-flag">📍 Now · until ${hhmm(t.e)}</span>` : ""}</h4>
                 ${g.core.text ? `<p>${esc(g.core.text)}</p>` : ""}
               </div>
             </div>
@@ -138,7 +181,7 @@ export function createPlanner(root, ctx) {
               <ul class="addons" ${open ? "" : "hidden"}>${g.opts.map((o) => `<li class="addon">${addonInner(o)}</li>`).join("")}</ul>` : ""}
           </div>
         </li>`;
-    }).join("");
+    }).join("") + (lineAt === gs.length ? nowLine(gs.length) : "");
     return { html, sig };
   }
 
@@ -277,8 +320,8 @@ export function createPlanner(root, ctx) {
       ].filter(Boolean).join("\n");
       return [{
         uid: `${day.date}-${v?.id || "d"}-${i}`,
-        start: zonedToUtc(day.date, hh(t.s), tz),
-        end: zonedToUtc(day.date, hh(Math.min(t.e, 23 * 60 + 59)), tz),
+        start: zonedToUtc(day.date, hh(t.s), it.tz || tz),
+        end: zonedToUtc(day.date, hh(Math.min(t.e, 23 * 60 + 59)), it.tz || tz),
         title: `${kindIcon(it.kind)} ${it.title}`,
         location: it.maps?.[0]?.q || placeName(day),
         description: desc,
@@ -309,6 +352,7 @@ export function createPlanner(root, ctx) {
     }
     const day = days.find((d) => d.date === current) || days[0];
     current = day.date;
+    renderedOn = zonedParts(now(), "Europe/Berlin").date;
     const leg = legOf(day);
     const lede = document.getElementById("plan-lede");
     if (lede) lede.textContent = leg.overview || leg.blurb || "";
@@ -422,6 +466,7 @@ export function createPlanner(root, ctx) {
     const day = days.find((d) => d.date === date);
     if (!day) return false;
     current = day.date;
+    follow = current === defaultDay(); // picking today keeps following the clock
     if (versionId && day.versions?.some((v) => v.id === versionId)) {
       versions[day.date] = versionId;
       store.set("versions", versions);
@@ -443,32 +488,63 @@ export function createPlanner(root, ctx) {
   function todayStatus() {
     const d = days.find((x) => clock(x).isToday);
     if (!d) return null;
-    const c = clock(d);
     const gs = groups(itemsOf(d));
     const sched = schedule(gs);
-    let now = null, next = null;
+    const at = moments(d, gs, sched);
+    const t0 = now();
+    let current = null, next = null;
     gs.forEach((g, i) => {
-      const t = sched[i];
-      if (!g.core || !t) return;
-      if (c.min >= t.s && c.min < t.e) now = { item: g.core, t };
-      else if (c.min < t.s && !next) next = { item: g.core, t };
+      if (!at[i]) return;
+      if (t0 >= at[i].s && t0 < at[i].e) current = { item: g.core, t: sched[i] };
+      else if (t0 < at[i].s && !next) next = { item: g.core, t: sched[i] };
     });
-    return { day: d, leg: legOf(d), now, next };
+    return { day: d, leg: legOf(d), now: current, next };
   }
 
   current = defaultDay();
+  let follow = true;
+
+  /** Open today's plan and bring the "you are here" spot into view. */
+  function showNow() {
+    const d = days.find((x) => clock(x).isToday);
+    if (!d) return false;
+    if (current !== d.date) select(d.date);
+    follow = true;
+    const target = root.querySelector("#now-marker") || root.querySelector("#day-panel");
+    if (!target) return false;
+    target.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+    target.classList.remove("flash");
+    void target.offsetWidth;
+    target.classList.add("flash");
+    return true;
+  }
 
   return {
     render,
     paint,
     select,
+    showNow,
     todayStatus,
     days,
     tick() {
+      // A new day: move along with it, unless someone is browsing another day.
+      const want = defaultDay();
+      if (follow && want && want !== current) { select(want, null, { hash: false }); return; }
+      const today = zonedParts(now(), "Europe/Berlin").date;
+      if (today !== renderedOn) { render(); return; } // moves the "Today" pill
+
       const day = days.find((d) => d.date === current);
       if (!day || day.placeholder) return;
       const { sig } = stops(day);
-      if (day.date + sig !== nowSig) render();
+      if (day.date + sig !== nowSig) { rerenderDay(); return; }
+      // Same layout: just refresh the clock on the "you are here" line.
+      const line = root.querySelector(".now-line");
+      if (line) {
+        const min = zonedParts(now(), line.dataset.tz).min;
+        const a = line.dataset.nextAt;
+        line.querySelector("[data-now-clock]").textContent = hhmm(min);
+        line.querySelector("[data-now-text]").innerHTML = nowLineText(a ? { title: line.dataset.nextTitle, at: +a } : null);
+      }
     },
   };
 }

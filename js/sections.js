@@ -1,10 +1,10 @@
 // Hero status, city stalls, Advent doors, bookings, food passport, tips.
-import { $, esc, icon, store, fmt, rangeLabel, daysBetween, monthDE, zonedParts, zonedToUtc, toast, prefersReducedMotion } from "./util.js";
+import { $, esc, icon, now, store, fmt, rangeLabel, daysBetween, monthDE, zonedParts, zonedToUtc, toast, prefersReducedMotion } from "./util.js";
 import { wxIcon, wxWords, temp } from "./weather.js";
-import { stayLegs, isTravel, tripRange, legForDate, tonight, europeToday, legById } from "./model.js";
+import { stayLegs, isTravel, tripRange, legForDate, tonight, europeToday, legById, hereLeg, tzOf } from "./model.js";
 
 const localToday = () => {
-  const d = new Date();
+  const d = new Date(now());
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const placeTz = (trip, key) => trip.places[key]?.tz || "Europe/Berlin";
@@ -42,7 +42,7 @@ export function createHero(ctx) {
     if (today < range.start) {
       state = "before";
       el.innerHTML = `
-        ${famAt ? `<div class="count" role="timer" aria-label="Countdown to ${esc(fam.name)}">${tiles(famAt - Date.now())}</div>
+        ${famAt ? `<div class="count" role="timer" aria-label="Countdown to ${esc(fam.name)}">${tiles(famAt - now())}</div>
         <p class="count-label">until we’re all together in <strong>${esc(fam.name)}</strong> · ${esc(fmt(fam.start, { weekday: "short", month: "short", day: "numeric" }))}</p>` : ""}
         <p class="count-label">${flyOutLine()}</p>`;
       return;
@@ -56,34 +56,42 @@ export function createHero(ctx) {
     const st = ctx.planner.todayStatus();
     const leg = st?.leg || legForDate(trip, today);
     const key = leg.place || st?.day?.place;
-    const tz = key ? placeTz(trip, key) : "Europe/Berlin";
-    const p = zonedParts(Date.now(), tz);
+    const tz = st ? tzOf(trip, st.day) : key ? placeTz(trip, key) : "Europe/Berlin";
+    const p = zonedParts(now(), tz);
+    // Family following along from home also sees their own clock.
+    let yours = "";
+    try {
+      const mine = zonedParts(now(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+      if (mine.h !== p.h || mine.m !== p.m) yours = ` (${mine.h}:${String(mine.m).padStart(2, "0")} your time)`;
+    } catch { /* unknown device zone */ }
     const wxNow = ctx.wx && key ? ctx.wx[key]?.now : null;
     const night = tonight(trip, today);
-    const famSoon = famAt && Date.now() < famAt
-      ? `<p>⏳ Together in ${esc(fam.name)} in ${Math.floor((famAt - Date.now()) / 864e5)} d ${Math.floor(((famAt - Date.now()) % 864e5) / 36e5)} h</p>` : "";
+    const famSoon = famAt && now() < famAt
+      ? `<p>⏳ Together in ${esc(fam.name)} in ${Math.floor((famAt - now()) / 864e5)} d ${Math.floor(((famAt - now()) % 864e5) / 36e5)} h</p>` : "";
     el.innerHTML = `
       <div class="today-card">
-        <p class="kicker">Right now · ${p.h}:${String(p.m).padStart(2, "0")} in ${esc(key ? trip.places[key].name : leg.name)}${wxNow ? ` · ${wxIcon(wxNow.code, wxNow.day)} ${temp(wxNow.t, ctx.unit)}` : ""}</p>
-        <h3>${icon(leg.flag)} ${esc(leg.name)}${st ? ` — ${esc(st.day.title)}` : ""}</h3>
+        <p class="kicker">Right now · ${p.h}:${String(p.m).padStart(2, "0")} in ${esc(key ? trip.places[key].name : leg.name)}${yours}${wxNow ? ` · ${wxIcon(wxNow.code, wxNow.day)} ${temp(wxNow.t, ctx.unit)}` : ""}</p>
+        <h3>${icon(leg.flag)} ${esc(st ? st.day.title : leg.name)}</h3>
         ${st?.now ? `<p><span class="now">Now:</span> ${esc(st.now.item.title)} <span class="muted">(until ${hhmm(st.now.t.e)})</span></p>` : ""}
         ${st?.next ? `<p><span class="now">Next:</span> ${esc(st.next.item.title)} at ${hhmm(st.next.t.s)}</p>` : ""}
         ${night ? `<p>🛏️ Tonight: ${esc(night.text)}</p>` : ""}
         ${famSoon}
-        <p style="margin-top:8px"><a class="btn btn-gold btn-small" href="#plan" data-today="${esc(st?.day?.date || today)}">Open today’s plan</a></p>
+        <p style="margin-top:8px"><a class="btn btn-gold btn-small" href="#plan" data-today="${esc(st?.day?.date || today)}">📍 Show where we are in today’s plan</a></p>
       </div>`;
   }
 
   function tick() {
     if (state === "before" && famAt) {
       const box = el.querySelector(".count");
-      if (box) box.innerHTML = tiles(famAt - Date.now());
+      if (box) box.innerHTML = tiles(famAt - now());
     }
   }
 
   el.addEventListener("click", (e) => {
     const a = e.target.closest("[data-today]");
-    if (a) ctx.go(a.dataset.today);
+    if (!a) return;
+    e.preventDefault();
+    if (!ctx.goNow()) ctx.go(a.dataset.today);
   });
 
   return { render, tick };
@@ -115,7 +123,7 @@ export function renderLegs(root, ctx) {
           <div class="stall">
             <div class="awning-wrap" aria-hidden="true"><div class="awning"></div></div>
             <div class="stall-body">
-              <div class="leg-top"><h3>${icon(l.flag)} ${esc(l.name)}</h3></div>
+              <div class="leg-top"><h3>${icon(l.flag)} ${esc(l.name)}</h3><span class="here-badge" data-here hidden>📍 Here now</span></div>
               ${l.family ? '<span class="ribbon ribbon--family">♥ The whole family</span>' : `<span class="ribbon">${esc(l.who || "")}</span>`}
               ${l.local && l.local !== l.name ? `<p class="local">${esc(l.local)}</p>` : ""}
               <p class="dates">${esc(rangeLabel(l.start, l.end))}${n ? ` · ${n} night${n > 1 ? "s" : ""}` : ""}</p>
@@ -142,7 +150,18 @@ export function renderLegs(root, ctx) {
     if (card && !e.target.closest("a")) ctx.map?.selectLeg(card.dataset.leg);
   });
 
+  function markHere() {
+    const id = hereLeg(trip)?.id;
+    root.querySelectorAll(".leg").forEach((c) => {
+      const on = c.dataset.leg === id;
+      c.classList.toggle("is-here", on);
+      c.querySelector("[data-here]").hidden = !on;
+    });
+  }
+  markHere();
+
   return {
+    markHere,
     highlight(id) {
       root.querySelectorAll(".leg").forEach((c) => c.classList.toggle("is-sel", c.dataset.leg === id));
       const card = root.querySelector(`.leg[data-leg="${CSS.escape(id)}"]`);
@@ -420,7 +439,7 @@ export function paintLive(ctx) {
     el.textContent = n ? `${wxIcon(n.code, n.day)} ${temp(n.t, unit)}` : "–";
   });
   document.querySelectorAll("[data-clock]").forEach((el) => {
-    const p = zonedParts(Date.now(), el.dataset.clock);
+    const p = zonedParts(now(), el.dataset.clock);
     el.textContent = `${p.h}:${String(p.m).padStart(2, "0")} local time`;
   });
   const up = $("#footer-updated");

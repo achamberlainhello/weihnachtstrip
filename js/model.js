@@ -1,6 +1,6 @@
 // Derived views of the trip: which leg a date belongs to, where everyone sleeps,
 // and a full day-by-day list with placeholders for dates that aren't planned yet.
-import { addDays, zonedParts } from "./util.js";
+import { addDays, zonedParts, now } from "./util.js";
 
 export const isTravel = (leg) => leg.kind === "travel";
 export const stayLegs = (trip) => trip.legs.filter((l) => !isTravel(l) && l.place);
@@ -27,10 +27,12 @@ export function legForDate(trip, date) {
 
 export const placeKeyOf = (trip, day) => day.place || legById(trip, day.leg)?.place || null;
 
+/** The local time zone of a day: its own tz, else the city it's in, else the leg's. */
 export function tzOf(trip, day) {
+  if (day.tz) return day.tz;
   const leg = legById(trip, day.leg);
-  const key = (leg && leg.place) || day.place;
-  return (key && trip.places[key]?.tz) || "Europe/Berlin";
+  const key = day.place || (leg && leg.place);
+  return (key && trip.places[key]?.tz) || leg?.tz || "Europe/Berlin";
 }
 
 /** Every date of the trip, using real day entries where they exist. */
@@ -73,4 +75,12 @@ export function tonight(trip, date) {
 }
 
 /** Today's date as seen in Central Europe, where the whole trip happens. */
-export const europeToday = () => zonedParts(Date.now(), "Europe/Berlin").date;
+export const europeToday = () => zonedParts(now(), "Europe/Berlin").date;
+
+/** During the trip: the city we're in today (arrival days count as the new city). Otherwise null. */
+export function hereLeg(trip) {
+  const range = tripRange(trip);
+  const today = europeToday();
+  if (!range || today < range.start || today > range.end) return null;
+  return legForDate(trip, today) || null;
+}

@@ -47,6 +47,7 @@
 
   <!-- ─────────────── The site ─────────────── -->
   <div id="app" hidden>
+    <div class="time-banner" id="time-banner" hidden></div>
     <header class="hero" id="top">
       <svg class="stars" data-stars aria-hidden="true"></svg>
       <svg class="lights" data-lights aria-hidden="true"></svg>
@@ -155,10 +156,20 @@
         <p class="blackletter footer-title">Frohe Weihnachten</p>
         <p id="footer-updated" class="muted"></p>
         <p><button type="button" class="linkbtn" id="lock-btn">🔒 Lock this device</button></p>
+        <details class="timetravel" id="timetravel">
+          <summary>🕰️ Preview the trip on a given day</summary>
+          <form id="timetravel-form">
+            <label>Day <select name="date" id="tt-date"></select></label>
+            <label>Time in Europe <input type="time" name="time" value="14:00" required></label>
+            <button type="submit" class="btn btn-gold btn-small">Show me</button>
+          </form>
+          <p class="muted">See how the site looks during the trip: today’s plan opens by itself and a marker shows where you are.</p>
+        </details>
       </div>
     </footer>
   </div>
 
+  <button type="button" class="now-fab" id="now-fab" hidden>📍 Where are we now?</button>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

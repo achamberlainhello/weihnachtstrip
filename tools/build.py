@@ -60,12 +60,14 @@ def load_blocklist(src):
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TIME_RE = re.compile(r"(\d{1,2}):(\d{2})")
+TZ_RE = re.compile(r"^[A-Za-z]+(/[A-Za-z0-9_+\-]+)+$")
 
 
 class Problems:
     def __init__(self):
         self.errors, self.warnings = [], []
         self.untimed = 0
+        self.unmapped = []
 
     def err(self, where, msg):
         self.errors.append(f"  ✗ {where}: {msg}")
@@ -124,6 +126,10 @@ def check_items(p, where, items):
             p.err(w, f"ticket.level must be one of {sorted(TICKET_LEVELS)}")
         check_maps(p, w, it.get("maps"))
         check_links(p, w, it.get("links"))
+        if not it.get("maps"):
+            p.unmapped.append(it.get("title", w))
+        if it.get("tz") and not TZ_RE.match(str(it["tz"])):
+            p.err(w, "tz must look like America/Boise or Europe/Paris")
 
 
 def validate(trip, blocked):
@@ -190,6 +196,8 @@ def validate(trip, blocked):
                 p.warn(w, f"date is outside leg {leg['id']} ({leg['start']} → {leg['end']})")
         if day.get("place") and day["place"] not in places:
             p.err(w, f"place '{day['place']}' is not in places")
+        if day.get("tz") and not TZ_RE.match(str(day["tz"])):
+            p.err(w, "tz must look like America/Boise or Europe/Paris")
         if not day.get("title"):
             p.err(w, "missing title")
         check_links(p, w, day.get("links"))
@@ -284,6 +292,8 @@ def main():
                   for d in trip.get("days", []))
     print(f"trip.json: {len(trip.get('legs', []))} legs, {n_days} days, {n_items} schedule rows"
           f" ({p.untimed} without a clock time, so left out of calendar exports)")
+    if p.unmapped:
+        print(f"{len(p.unmapped)} without a map link: " + "; ".join(p.unmapped))
     for line in p.warnings:
         print(line)
     if p.errors:

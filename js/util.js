@@ -6,6 +6,13 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ESC[c]);
 
+/* The site's clock: real time, unless a preview link (?time=2026-12-16T14:20) shifts it to a moment
+   of the trip. Everything that asks "what's happening now" goes through now(). */
+let clockOffset = 0;
+export const now = () => Date.now() + clockOffset;
+export const setNow = (ms) => { clockOffset = ms - Date.now(); };
+export const isPreviewClock = () => clockOffset !== 0;
+
 /* Windows has no flag emoji (it shows “CZ”, “DE”…), so draw the common ones as tiny SVGs. */
 const FLAGS = {
   DE: '<rect width="9" height="6" fill="#ffce00"/><rect width="9" height="4" fill="#dd0000"/><rect width="9" height="2" fill="#000"/>',
