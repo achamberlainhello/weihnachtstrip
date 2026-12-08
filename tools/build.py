@@ -294,8 +294,8 @@ def main():
         return
 
     password = args.password or (pw_file.read_text(encoding="utf-8").splitlines() or [""])[0].strip()
-    if len(password) < 8:
-        sys.exit("The family password is missing or shorter than 8 characters.")
+    if len(password) < 6:
+        sys.exit("The family password is missing or shorter than 6 characters.")
 
     out = Path(args.out)
     salt = None
