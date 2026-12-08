@@ -7,6 +7,7 @@ import { mountMap } from "./map.js";
 import { createPlanner } from "./planner.js";
 import { createHero, renderLegs, renderDoors, renderBookings, renderPassport, renderTips, paintLive } from "./sections.js";
 import { hereLeg, tripRange, europeToday } from "./model.js";
+import { createSanta } from "./santa.js";
 
 // Preview links like ?time=2026-12-16T14:20 show the site as it will look at that moment (Europe time).
 const previewAt = new URLSearchParams(location.search).get("time")?.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}:\d{2})$/);
@@ -16,6 +17,7 @@ const fx = initFx();
 const snow = createSnow($("#snow"));
 const snowOn = store.get("snow", !prefersReducedMotion());
 snow.set(snowOn);
+const santa = createSanta();
 
 const gate = $("#gate");
 const form = $("#gate-form");
@@ -49,6 +51,7 @@ async function boot() {
   }
   document.documentElement.classList.remove("has-key");
   gate.querySelector("#gate-pw").focus({ preventScroll: true });
+  santa.greet($("#gate .kicker"), "Hallo! 👋");
 }
 
 form.addEventListener("submit", async (e) => {
@@ -81,6 +84,7 @@ function unlock(trip, { instant }) {
   app.hidden = false;
   start(trip);
   fx.redraw();
+  santa.greet($("#hero-kicker"), instant ? "Hallo! 👋" : "Willkommen! 🎄");
   if (instant || prefersReducedMotion()) {
     if (instant) gate.classList.add("instant");
     document.body.classList.remove("is-locked");
@@ -181,6 +185,8 @@ function start(trip) {
     store.set("snow", snow.enabled);
     snowBtn.setAttribute("aria-pressed", String(snow.enabled));
   });
+  santa.bindToggle($("#santa-toggle"));
+  santa.hideOver($("#planner")); // he steps aside while you read a day plan
 
   $("#lock-btn").addEventListener("click", () => {
     forgetKey();
@@ -195,6 +201,7 @@ function start(trip) {
       for (const en of entries) {
         if (!en.isIntersecting) continue;
         links.forEach((a) => a.classList.toggle("is-active", a.getAttribute("href") === `#${en.target.id}`));
+        santa.visit(en.target);
       }
     }, { rootMargin: "-45% 0px -50% 0px" });
     $$("main > section").forEach((s) => io.observe(s));

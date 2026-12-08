@@ -55,6 +55,7 @@ js/planner.js       day plans, versions, add-ons, calendar export
 js/map.js           route map + day-trip map
 js/sections.js      hero, city stalls, Advent doors, bookings, food pass, tips
 js/fx.js            snow, string lights, stars, skyline
+js/santa.js         the lavender Santa companion (🎅 button in the nav turns him off)
 js/weather.js       Open-Meteo forecast (city coordinates only)
 js/ics.js           .ics calendar files
 tools/build.py      validate + encrypt

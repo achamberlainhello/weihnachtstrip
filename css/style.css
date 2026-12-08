@@ -1443,7 +1443,91 @@ main { position: relative; z-index: 1; }
 }
 .timetravel p { margin: 10px 0 0; font-size: 13px; }
 
+/* ==========================================================================
+   The lavender Santa companion
+   ========================================================================== */
+.santa {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  width: 72px;
+  height: 72px;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 7px 8px rgba(0, 0, 0, .35));
+  transition: opacity .35s ease, scale .35s cubic-bezier(.3, 1.4, .5, 1);
+}
+.santa[hidden] { display: none; }
+.santa.is-away { opacity: 0; scale: .3; }
+.santa-tilt, .santa-flip, .santa-bob { width: 100%; height: 100%; }
+.santa-tilt { transform-origin: 50% 70%; }
+.santa-bob { animation: santa-bob 2.6s ease-in-out infinite; }
+.santa.is-flying .santa-bob { animation-play-state: paused; }
+.santa-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.santa .santa-wave-arm {
+  transform-box: view-box;
+  transform-origin: 60.5px 51.5px;
+  animation: santa-wave 3.4s ease-in-out infinite;
+}
+@keyframes santa-bob { 50% { transform: translateY(-4px); } }
+@keyframes santa-wave {
+  0%, 56%, 100% { transform: rotate(0deg); }
+  10%, 30% { transform: rotate(17deg); }
+  20%, 40% { transform: rotate(-9deg); }
+  48% { transform: rotate(8deg); }
+}
+.santa-bubble {
+  --bx: -50%;
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  padding: 6px 11px;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 800 13px/1.2 var(--f-body);
+  white-space: nowrap;
+  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .6), inset 0 0 0 1.5px #c9b5f0;
+  opacity: 0;
+  transform: translate(var(--bx), 6px) scale(.9);
+  transform-origin: bottom center;
+  transition: opacity .2s ease, transform .25s cubic-bezier(.3, 1.4, .5, 1);
+}
+.santa-bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: var(--paper);
+}
+.santa-bubble[data-side="left"] { left: 6px; --bx: 0%; transform-origin: bottom left; }
+.santa-bubble[data-side="left"]::after { left: 22px; }
+.santa-bubble[data-side="right"] { left: auto; right: 6px; --bx: 0%; transform-origin: bottom right; }
+.santa-bubble[data-side="right"]::after { left: auto; right: 16px; margin-left: 0; }
+.santa.is-talking .santa-bubble { opacity: 1; transform: translate(var(--bx), 0) scale(1); }
+.santa-spark {
+  position: fixed;
+  z-index: 59;
+  pointer-events: none;
+  color: var(--hue);
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: 0 0 6px var(--hue);
+  transform: translate(-50%, -50%);
+  animation: santa-spark .75s ease-out forwards;
+}
+@keyframes santa-spark { to { opacity: 0; transform: translate(-50%, 12px) scale(.4) rotate(90deg); } }
+.iconbtn .santa-face { display: block; width: 26px; height: 26px; }
+@media (max-width: 560px) {
+  .santa { width: 56px; height: 56px; }
+  .santa-bubble { font-size: 12px; padding: 5px 9px; }
+}
+
 @media print {
+  .santa, .santa-spark { display: none !important; }
   body { background: #fff; color: #000; }
   #snow, .gate, .hero, .topnav, .footer, .toast, .now-fab, .time-banner, #route, #advent, #pass, #tips, .daytabs, .plan-toolbar .btn, .day-nav, .awning-wrap { display: none !important; }
   .section { padding: 0; }
